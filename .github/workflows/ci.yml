@@ -60,7 +60,7 @@ jobs:
 
   browser-security:
     name: Real-browser security
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +79,7 @@ jobs:
         run: npm ci --prefix client --ignore-scripts
       - name: Install browser engine
         working-directory: client
-        run: ./node_modules/.bin/playwright install chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Run real-browser security contract
         env:
           SINGLESERVE_BROWSER_BACKEND: playwright
