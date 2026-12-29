@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Made browser sessions work in Safari and other WebKit browsers, which drop `Secure` cookies over loopback HTTP and previously reported "Authentication required". They receive a host-only, `HttpOnly`, `SameSite=Strict` fallback cookie after the bootstrap page shows that the strict cookie was not stored. Other browsers keep only the strict `__Host-` cookie.
+- Stopped shutdown from waiting five seconds, and sometimes returning a drain error, when a browser had opened a connection without using it. Requests being handled still get the full drain limit.
 
 ### Changed
 

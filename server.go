@@ -55,6 +55,7 @@ type Server struct {
 	clock          clock
 	listen         listenFunc
 	drainTimeout   time.Duration
+	unused         unusedConnections
 
 	authMu             sync.Mutex
 	entropy            io.Reader
@@ -222,6 +223,7 @@ func (s *Server) Start(ctx context.Context) (*Launch, error) {
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       defaultIdleTimeout,
 		MaxHeaderBytes:    defaultMaxHeaderBytes,
+		ConnState:         s.unused.track,
 	}
 
 	s.mu.Lock()
@@ -320,7 +322,9 @@ func (s *Server) coordinate(serveErr <-chan error) {
 		s.recordServerFailure()
 	case <-stopCh:
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), s.drainTimeout)
+		closeUnused := time.AfterFunc(unusedConnectionGrace, s.unused.close)
 		shutdownErr := httpServer.Shutdown(shutdownCtx)
+		closeUnused.Stop()
 		cancel()
 		if shutdownErr != nil {
 			_ = httpServer.Close()
