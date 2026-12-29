@@ -68,6 +68,7 @@ new -> starting -> serving -> draining -> stopped
 - Parent-context cancellation and forced programmatic shutdown bypass application guards.
 - Browser/user shutdown and browser-bound lifetime shutdown evaluate the guard.
 - Graceful HTTP shutdown has a five-second default deadline.
+- Shutdown does not wait for connections that never delivered a request, such as spare connections opened by browsers. They get 100 milliseconds for a request already on its way and are then closed; requests being handled keep the full deadline.
 
 ## Tab model
 
