@@ -19,7 +19,7 @@ Ordinary checks require no network, npm install, Docker, database, browser, or e
 ```sh
 scripts/check-docs.sh
 scripts/check.sh
-SINGLESERVE_BROWSER_BACKEND=playwright SINGLESERVE_BROWSER_NAME=chromium scripts/release-check.sh v0.2.2
+SINGLESERVE_BROWSER_BACKEND=playwright SINGLESERVE_BROWSER_NAME=chromium scripts/release-check.sh v0.2.3
 go run ./examples/minimal
 ```
 

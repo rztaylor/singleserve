@@ -140,7 +140,7 @@ The implementation greenlight accepted the following choices. They are now part 
 - **Decision:** keep v0.2.0 on loopback HTTP but require a host-only, HttpOnly, Secure, SameSite=Strict, non-persistent cookie with a `__Host-` name prefix.
 - **Why:** supported modern browsers treat `.localhost` as a potentially trustworthy local origin. The prefix makes the browser enforce `Secure`, `Path=/`, and absence of `Domain`, preventing a related `.localhost` service from injecting the same cookie name at the parent domain. High-entropy host and cookie names remain defense in depth.
 - **Release consequence:** real-browser acceptance of the Secure cookie and rejection of a `Domain=localhost` injection are mandatory. If a supported engine cannot satisfy both, v0.2.0 is blocked; removing `Secure` or the prefix is not the compatibility fallback. Local TLS and certificate management remain outside this release.
-- **Amended by:** [WebKit session cookie fallback](#webkit-session-cookie-fallback), after v0.2.2.
+- **Amended by:** [WebKit session cookie fallback](#webkit-session-cookie-fallback), in v0.2.3.
 
 ### WebKit session cookie fallback
 
