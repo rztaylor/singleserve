@@ -117,7 +117,7 @@ jobs:
   release-candidate:
     name: Release candidate validation
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,7 +136,7 @@ jobs:
         run: npm ci --prefix client --ignore-scripts
       - name: Install Chromium
         working-directory: client
-        run: ./node_modules/.bin/playwright install chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Run release candidate policy
         env:
           RELEASE_VERSION: ${{ inputs.version }}
