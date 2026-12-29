@@ -7,7 +7,7 @@
 - Toolkit state is process-local and non-persistent.
 - The released v0.2 contract generates independent 256-bit bootstrap, browser-session, and programmatic credentials plus a 128-bit high-entropy `.localhost` origin label.
 - v0.2 browser bootstrap is a two-minute, atomically consumed URL-fragment exchange owned by fixed Singleserve HTML/JavaScript; `Launch.NewBootstrapURL()` lets trusted owner code rotate the single active unconsumed capability and reset only that window; consumer content first runs at the clean base URL.
-- Browser authentication uses only a host-isolated HttpOnly, Secure, strict `__Host-` session cookie. Exact Host and authentication-mode-specific Origin validation occur before delegation.
+- Browser authentication uses only a host-isolated HttpOnly, Secure, strict `__Host-` session cookie, or the server-issued fallback when the browser demonstrably drops `Secure` loopback cookies (WebKit). Exact Host and authentication-mode-specific Origin validation occur before delegation.
 - Programmatic callers use `Launch.Client()`, which privately authenticates only the exact launch origin, bypasses environment proxies, and directly dials the bound listener so platform DNS does not control programmatic `.localhost` access.
 - Tab state is tracked independently and aggregated only for browser-bound lifetime decisions.
 - Parent context cancellation and forced owner shutdown bypass guards; browser/user-driven shutdown evaluates them.

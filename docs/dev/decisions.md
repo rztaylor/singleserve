@@ -140,6 +140,15 @@ The implementation greenlight accepted the following choices. They are now part 
 - **Decision:** keep v0.2.0 on loopback HTTP but require a host-only, HttpOnly, Secure, SameSite=Strict, non-persistent cookie with a `__Host-` name prefix.
 - **Why:** supported modern browsers treat `.localhost` as a potentially trustworthy local origin. The prefix makes the browser enforce `Secure`, `Path=/`, and absence of `Domain`, preventing a related `.localhost` service from injecting the same cookie name at the parent domain. High-entropy host and cookie names remain defense in depth.
 - **Release consequence:** real-browser acceptance of the Secure cookie and rejection of a `Domain=localhost` injection are mandatory. If a supported engine cannot satisfy both, v0.2.0 is blocked; removing `Secure` or the prefix is not the compatibility fallback. Local TLS and certificate management remain outside this release.
+- **Amended by:** [WebKit session cookie fallback](#webkit-session-cookie-fallback), after v0.2.2.
+
+### WebKit session cookie fallback
+
+- **Decision:** always offer the strict `__Host-` cookie first. Only when the browser demonstrably does not return it, issue one host-only, `HttpOnly`, `SameSite=Strict`, non-persistent fallback without `Secure` or the prefix. This replaces the earlier rule that dropping them is never the compatibility fallback.
+- **Why:** the earlier decision assumed supported browsers accept `Secure` cookies on `.localhost` HTTP origins. Safari 26.6.2 and Playwright WebKit drop them, so no consumer application could be used in Safari, the default macOS browser.
+- **Mechanism:** the bootstrap page repeats its exchange once with a cookie-check header. The server issues the fallback only for the just-consumed capability, within ten seconds, once, and only if the request arrives without the strict cookie. It never inspects the browser's name.
+- **Residual risk:** WebKit accepts a `Domain=localhost` cookie from a sibling `.localhost` service. A sibling that knew the 96-bit secret cookie name could add a duplicate, which fails authentication and blocks that session; it could not read or take over the session. Browsers that accept the strict cookie are unaffected.
+- **Rejected:** dropping `Secure` for every browser; detecting Safari by user agent; script-readable token storage; local TLS and certificate management.
 
 ## Unresolved after v0.1
 

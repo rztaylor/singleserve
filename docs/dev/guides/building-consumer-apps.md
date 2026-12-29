@@ -178,7 +178,8 @@ shutdown, accepted shutdown, and backend-loss flows.
 Do not move Singleserve credentials into application state. In v0.2.x the
 browser session is established by a fixed Singleserve bootstrap page before
 consumer content runs, then maintained by a host-isolated `HttpOnly`, `Secure`,
-`SameSite=Strict`, non-persistent `__Host-` cookie. Application JavaScript
+`SameSite=Strict`, non-persistent `__Host-` cookie. Safari receives an
+equivalent fallback without `Secure` or the prefix. Application JavaScript
 should not parse launch URLs, persist credentials, set `X-Singleserve-Token`, or
 try to recreate the bootstrap flow.
 

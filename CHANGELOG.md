@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Made browser sessions work in Safari and other WebKit browsers, which drop `Secure` cookies over loopback HTTP and previously reported "Authentication required". They receive a host-only, `HttpOnly`, `SameSite=Strict` fallback cookie after the bootstrap page shows that the strict cookie was not stored. Other browsers keep only the strict `__Host-` cookie.
+
+### Changed
+
+- Run the real-browser security contract in Playwright WebKit on macOS as well as Chromium.
+
 ### Security
 
 - Raised the minimum toolchain to Go 1.26.12 after vulnerability scanning identified four reachable `net/http` issues in Go 1.26.10: GO-2026-7052, GO-2026-7051, and GO-2026-7049 (fixed in Go 1.26.12) and GO-2026-6859 (fixed in Go 1.26.11).

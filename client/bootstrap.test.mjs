@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BOOTSTRAP_HEADER, BOOTSTRAP_PATH, establishBrowserSession, installBrowserBootstrap } from "./bootstrap.js";
+import { BOOTSTRAP_HEADER, BOOTSTRAP_PATH, COOKIE_CHECK_HEADER, establishBrowserSession, installBrowserBootstrap } from "./bootstrap.js";
 
 function fakeWindow(hash = "#bootstrap-secret") {
   const replacements = [];
@@ -49,7 +49,13 @@ test("bootstrap scrubs the fragment before exchange and replaces the page", asyn
       return new Response(null, { status: 200 });
     },
   });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(COOKIE_CHECK_HEADER in calls[0].init.headers, false);
+  assert.equal(calls[1].input, BOOTSTRAP_PATH);
+  assert.equal(calls[1].init.method, "POST");
+  assert.equal(calls[1].init.headers[BOOTSTRAP_HEADER], "bootstrap-secret");
+  assert.equal(calls[1].init.headers[COOKIE_CHECK_HEADER], "1");
+  assert.equal(calls[1].init.credentials, "same-origin");
   assert.equal(calls[0].input, BOOTSTRAP_PATH);
   assert.equal(calls[0].init.headers[BOOTSTRAP_HEADER], "bootstrap-secret");
   assert.equal(calls[0].init.credentials, "same-origin");
@@ -71,6 +77,21 @@ test("missing and rejected capabilities fail without navigation or token echo", 
     (error) => /invalid or expired/.test(error.message) && !error.message.includes("private-value"),
   );
   assert.deepEqual(rejected.navigations, []);
+
+  const unchecked = fakeWindow("#private-value");
+  let requests = 0;
+  await assert.rejects(
+    establishBrowserSession({
+      window: unchecked.browser,
+      fetch: async () => {
+        requests += 1;
+        return new Response(null, { status: requests === 1 ? 200 : 401 });
+      },
+    }),
+    (error) => /invalid or expired/.test(error.message) && !error.message.includes("private-value"),
+  );
+  assert.equal(requests, 2);
+  assert.deepEqual(unchecked.navigations, []);
 });
 
 test("a failed history scrub replaces the capability-bearing page without exchange", async () => {
@@ -112,9 +133,10 @@ test("a renewed fragment retries bootstrap in the same failed page", async () =>
   browser.location.hash = "#renewed-value";
   listeners.get("hashchange")();
   await new Promise(setImmediate);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[1].input, BOOTSTRAP_PATH);
   assert.equal(calls[1].init.headers[BOOTSTRAP_HEADER], "renewed-value");
+  assert.equal(calls[2].init.headers[BOOTSTRAP_HEADER], "renewed-value");
   assert.deepEqual(navigations, ["/"]);
   assert.equal(JSON.stringify({ replacements, navigations }).includes("renewed-value"), false);
 
