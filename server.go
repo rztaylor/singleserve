@@ -21,6 +21,7 @@ type listenFunc func(network, address string) (net.Listener, error)
 const (
 	defaultDrainTimeout     = 5 * time.Second
 	defaultBootstrapTimeout = 2 * time.Minute
+	cookieCheckTimeout      = 10 * time.Second
 	defaultIdleTimeout      = 30 * time.Second
 	defaultMaxHeaderBytes   = 64 << 10
 )
@@ -40,20 +41,21 @@ type Options struct {
 // Server owns one authenticated loopback listener and its lifecycle state.
 // A Server is single-use.
 type Server struct {
-	handler      http.Handler
-	address      string
-	lifetime     LifetimePolicy
-	guard        ShutdownGuard
-	opener       BrowserOpener
-	sessionToken string
-	programToken string
-	originHost   string
-	cookie       string
-	tabs         *tabRegistry
-	clock        clock
-	listen       listenFunc
-	drainTimeout time.Duration
-	unused       unusedConnections
+	handler        http.Handler
+	address        string
+	lifetime       LifetimePolicy
+	guard          ShutdownGuard
+	opener         BrowserOpener
+	sessionToken   string
+	programToken   string
+	originHost     string
+	cookie         string
+	fallbackCookie string
+	tabs           *tabRegistry
+	clock          clock
+	listen         listenFunc
+	drainTimeout   time.Duration
+	unused         unusedConnections
 
 	authMu             sync.Mutex
 	entropy            io.Reader
@@ -61,6 +63,8 @@ type Server struct {
 	launchURL          string
 	bootstrapConsumed  bool
 	bootstrapExpiresAt time.Time
+	cookieCheckUntil   time.Time
+	fallbackIssued     bool
 
 	mu           sync.Mutex
 	started      bool
@@ -151,7 +155,8 @@ func newServer(options Options, runtimeClock clock, listen listenFunc, entropy i
 		sessionToken:   sessionToken,
 		programToken:   programToken,
 		originHost:     originHost,
-		cookie:         cookieName(sessionToken),
+		cookie:         strictCookiePrefix + cookieName(sessionToken),
+		fallbackCookie: cookieName(sessionToken),
 		tabs:           newTabRegistry(),
 		clock:          runtimeClock,
 		listen:         listen,
@@ -177,7 +182,7 @@ func generateOriginHost(entropy io.Reader) (string, error) {
 
 func cookieName(token string) string {
 	digest := sha256.Sum256([]byte(token))
-	return "__Host-singleserve_" + hex.EncodeToString(digest[:12])
+	return "singleserve_" + hex.EncodeToString(digest[:12])
 }
 
 // Start binds the configured listener and starts serving before returning.
@@ -437,6 +442,7 @@ func (l *Launch) NewBootstrapURL() (string, error) {
 	s.bootstrapToken = token
 	s.launchURL = launchURL
 	s.bootstrapConsumed = false
+	s.cookieCheckUntil = time.Time{}
 	s.bootstrapExpiresAt = s.clock.Now().Add(defaultBootstrapTimeout)
 	return launchURL, nil
 }

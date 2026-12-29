@@ -13,6 +13,7 @@
 - Never persist authentication capabilities in `localStorage`, `sessionStorage`, IndexedDB, Cache Storage, service workers, or other script-readable browser state.
 - Do not expose browser authentication capabilities through returned JavaScript objects, globals, events, logs, errors, application handlers, middleware, referrers, or caches.
 - Browser reload authentication uses a launch-specific `HttpOnly`, `Secure`, `SameSite=Strict`, non-persistent `__Host-` cookie only when real browsers prove both acceptance on the `.localhost` origin and rejection of related-domain cookie injection.
+- WebKit drops `Secure` cookies over loopback HTTP. Issue the non-`Secure`, unprefixed fallback only through the one-time cookie check after a bootstrap exchange, never by user agent and never alongside an accepted strict cookie. Keep its name secret and reject duplicates.
 - A random port is not cookie isolation. Cookie and effective-host behavior must be tested against simultaneous and mutually distrusting loopback services.
 - Capability-bearing launch URLs must be server-scrubbed before application content runs, must be non-cacheable and non-referring, and must have bounded replay through one-time, expiring, or equivalently strong bootstrap semantics proven in supported browsers.
 - Owner-controlled bootstrap renewal must rotate the single active unconsumed capability, retain the fixed short expiry, and remain independent of server lifetime and established browser-session state. Singleserve does not automatically renew or prescribe a consumer UI.

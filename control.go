@@ -17,8 +17,9 @@ const (
 	// TabHeader identifies one browser tab instance.
 	TabHeader = "X-Singleserve-Tab"
 	// ControlPath is reserved for Singleserve lifecycle endpoints.
-	ControlPath     = "/_singleserve/"
-	bootstrapHeader = "X-Singleserve-Bootstrap"
+	ControlPath       = "/_singleserve/"
+	bootstrapHeader   = "X-Singleserve-Bootstrap"
+	cookieCheckHeader = "X-Singleserve-Cookie-Check"
 )
 
 //go:embed client/singleserve.js
@@ -74,11 +75,24 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request, baseURL
 			writeControlError(w, http.StatusForbidden, "origin_forbidden", "Request origin is not allowed")
 			return true
 		}
+		bootstrapCredentials := r.Header.Values(bootstrapHeader)
+		cookieChecks := r.Header.Values(cookieCheckHeader)
 		if s.hasBrowserSession(r) {
+			if len(cookieChecks) == 1 && len(bootstrapCredentials) == 1 {
+				s.finishCookieCheck(bootstrapCredentials[0], true)
+			}
 			writeControlJSON(w, http.StatusOK, map[string]bool{"ok": true})
 			return true
 		}
-		bootstrapCredentials := r.Header.Values(bootstrapHeader)
+		if len(cookieChecks) > 0 {
+			if len(cookieChecks) != 1 || len(bootstrapCredentials) != 1 || !s.finishCookieCheck(bootstrapCredentials[0], false) {
+				writeControlError(w, http.StatusUnauthorized, "unauthorized", "Authentication required")
+				return true
+			}
+			s.setFallbackCookie(w)
+			writeControlJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return true
+		}
 		if len(bootstrapCredentials) != 1 || !s.consumeBootstrap(bootstrapCredentials[0]) {
 			writeControlError(w, http.StatusUnauthorized, "unauthorized", "Authentication required")
 			return true

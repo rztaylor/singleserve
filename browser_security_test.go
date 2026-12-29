@@ -129,8 +129,15 @@ func TestRealBrowserSecurity(t *testing.T) {
 		t.Fatalf("guarded browser shutdown result = %#v", shutdown)
 	}
 	cookies := session.cookies(t)
-	if len(cookies) != 1 || !strings.HasPrefix(fmt.Sprint(cookies[0]["name"]), "__Host-") || cookies[0]["secure"] != true || cookies[0]["httpOnly"] != true || cookies[0]["sameSite"] != "Strict" || cookies[0]["path"] != "/" {
-		t.Fatalf("browser did not retain the required Secure __Host- session cookie: %#v", cookies)
+	// WebKit drops Secure cookies over loopback HTTP and must hold only the
+	// fallback. Every other engine must hold only the strict cookie.
+	webkit := session.browserName == "webkit" || session.browserName == "safari"
+	wantCookie := server.cookie
+	if webkit {
+		wantCookie = server.fallbackCookie
+	}
+	if len(cookies) != 1 || cookies[0]["name"] != wantCookie || strings.HasPrefix(wantCookie, "__Host-") == webkit || cookies[0]["secure"] != !webkit || cookies[0]["httpOnly"] != true || cookies[0]["sameSite"] != "Strict" || cookies[0]["path"] != "/" {
+		t.Fatalf("browser did not retain only the expected session cookie %q: %#v", wantCookie, cookies)
 	}
 	persistence := session.executeAsyncObject(t, `const done = arguments[arguments.length - 1];
 Promise.all([
@@ -160,8 +167,18 @@ Promise.all([
 
 	seenCookie := make(chan string, 2)
 	hostile := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			// Ignore automatic requests such as Firefox's favicon lookup.
+			http.NotFound(w, r)
+			return
+		}
 		seenCookie <- r.Header.Get("Cookie")
 		cookie := &http.Cookie{Name: server.cookie, Value: "hostile", Path: "/", Secure: true}
+		if webkit {
+			// Without __Host-, WebKit accepts a parent-domain cookie with the
+			// same name. The name is secret, so a sibling can only guess it.
+			cookie.Name, cookie.Secure = "singleserve_000000000000000000000000", false
+		}
 		if strings.HasPrefix(strings.ToLower(r.Host), "evil.localhost:") {
 			cookie.Domain = "localhost"
 		}
@@ -169,11 +186,20 @@ Promise.all([
 		_, _ = io.WriteString(w, "hostile sibling")
 	}))
 	defer hostile.Close()
+	returnToLaunch := func() {
+		if webkit {
+			// Playwright WebKit treats a scripted navigation as started by the
+			// current page, so SameSite=Strict withholds the cookie. Leave the
+			// hostile page first, as a person typing the address would.
+			session.navigate(t, "about:blank")
+		}
+		session.navigate(t, launch.BaseURL())
+	}
 	session.navigate(t, hostile.URL)
 	if cookie := <-seenCookie; cookie != "" {
 		t.Fatalf("sibling loopback origin received launch cookie %q", cookie)
 	}
-	session.navigate(t, launch.BaseURL())
+	returnToLaunch()
 	session.waitFor(t, `return window.__ready === true`, 15*time.Second)
 	if result := session.execute(t, `return window.__healthy === true`); result != true {
 		t.Fatalf("sibling origin overwrote launch session: %#v", result)
@@ -183,9 +209,13 @@ Promise.all([
 	if cookie := <-seenCookie; cookie != "" {
 		t.Fatalf("related .localhost origin received launch cookie %q", cookie)
 	}
-	session.navigate(t, launch.BaseURL())
+	returnToLaunch()
 	session.waitFor(t, `return window.__ready === true`, 15*time.Second)
-	if result := session.execute(t, `return window.__healthy === true && document.cookie === ""`); result != true {
+	visibleCookie := ""
+	if webkit {
+		visibleCookie = "singleserve_000000000000000000000000=hostile"
+	}
+	if result := session.execute(t, `return window.__healthy === true && document.cookie === arguments[0]`, visibleCookie); result != true {
 		t.Fatalf("related-domain cookie injection changed launch session: %#v", result)
 	}
 
@@ -333,8 +363,9 @@ func (d *webDriver) close(t *testing.T) {
 }
 
 type webDriverSession struct {
-	driver *webDriver
-	id     string
+	driver      *webDriver
+	id          string
+	browserName string
 }
 
 func (d *webDriver) newSession(t *testing.T) *webDriverSession {
@@ -370,7 +401,7 @@ func (d *webDriver) newSession(t *testing.T) *webDriverSession {
 	if id == "" {
 		t.Fatalf("WebDriver returned no session ID: %#v", value)
 	}
-	return &webDriverSession{driver: d, id: id}
+	return &webDriverSession{driver: d, id: id, browserName: browserName}
 }
 
 func (d *webDriver) request(t *testing.T, method, path string, payload any, result any) {

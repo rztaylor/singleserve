@@ -1,4 +1,5 @@
 export const BOOTSTRAP_HEADER = "X-Singleserve-Bootstrap";
+export const COOKIE_CHECK_HEADER = "X-Singleserve-Cookie-Check";
 export const BOOTSTRAP_PATH = "/_singleserve/bootstrap";
 
 export async function establishBrowserSession(options = {}) {
@@ -18,13 +19,19 @@ export async function establishBrowserSession(options = {}) {
   }
   if (!token) throw new Error("The browser bootstrap link is invalid or expired");
 
-  const response = await fetchImpl(BOOTSTRAP_PATH, {
-    method: "POST",
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: { [BOOTSTRAP_HEADER]: token },
-  });
-  if (!response.ok) throw new Error("The browser bootstrap link is invalid or expired");
+  const exchange = async (headers) => {
+    const response = await fetchImpl(BOOTSTRAP_PATH, {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { [BOOTSTRAP_HEADER]: token, ...headers },
+    });
+    if (!response.ok) throw new Error("The browser bootstrap link is invalid or expired");
+  };
+  await exchange();
+  // Some engines, including WebKit, drop Secure cookies over loopback HTTP. The
+  // server issues its fallback only if this request arrives without the cookie.
+  await exchange({ [COOKIE_CHECK_HEADER]: "1" });
   browser.location.replace("/");
 }
 

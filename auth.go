@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
+
+const strictCookiePrefix = "__Host-"
 
 type authenticationMode uint8
 
@@ -54,7 +57,7 @@ func (s *Server) authenticationMode(r *http.Request) authenticationMode {
 		}
 		return authenticationNone
 	}
-	if cookies := r.CookiesNamed(s.cookie); len(cookies) == 1 && tokenMatches(cookies[0].Value, s.sessionToken) {
+	if s.hasBrowserSession(r) {
 		return authenticationBrowserSession
 	}
 	return authenticationNone
@@ -65,19 +68,47 @@ func (s *Server) hasBrowserSession(r *http.Request) bool {
 		return false
 	}
 	cookies := r.CookiesNamed(s.cookie)
+	if len(cookies) == 0 {
+		s.authMu.Lock()
+		issued := s.fallbackIssued
+		s.authMu.Unlock()
+		if !issued {
+			return false
+		}
+		cookies = r.CookiesNamed(s.fallbackCookie)
+	}
 	return len(cookies) == 1 && tokenMatches(cookies[0].Value, s.sessionToken)
 }
 
 func (s *Server) consumeBootstrap(candidate string) bool {
 	s.authMu.Lock()
 	defer s.authMu.Unlock()
-	if s.bootstrapConsumed || s.bootstrapExpiresAt.IsZero() || !s.clock.Now().Before(s.bootstrapExpiresAt) {
+	now := s.clock.Now()
+	if s.bootstrapConsumed || s.bootstrapExpiresAt.IsZero() || !now.Before(s.bootstrapExpiresAt) {
 		return false
 	}
 	if !tokenMatches(candidate, s.bootstrapToken) {
 		return false
 	}
 	s.bootstrapConsumed = true
+	s.cookieCheckUntil = now.Add(cookieCheckTimeout)
+	return true
+}
+
+// finishCookieCheck closes the single check that follows a bootstrap exchange.
+// strictAccepted reports that the browser returned the session cookie. If it did
+// not, a successful check permits the fallback cookie. The browser proves which
+// cookie it accepts, so no engine is identified and none is downgraded by name.
+func (s *Server) finishCookieCheck(candidate string, strictAccepted bool) bool {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if !s.bootstrapConsumed || !s.clock.Now().Before(s.cookieCheckUntil) || !tokenMatches(candidate, s.bootstrapToken) {
+		return false
+	}
+	s.cookieCheckUntil = time.Time{}
+	if !strictAccepted {
+		s.fallbackIssued = true
+	}
 	return true
 }
 
@@ -99,6 +130,20 @@ func (s *Server) setLaunchCookie(w http.ResponseWriter) {
 	})
 }
 
+// setFallbackCookie serves engines, such as WebKit, that drop Secure cookies
+// over loopback HTTP. It cannot use the __Host- prefix, which requires Secure,
+// so those engines let a sibling .localhost service add a cookie with the same
+// name. The name is secret, and a duplicate fails authentication.
+func (s *Server) setFallbackCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     s.fallbackCookie,
+		Value:    s.sessionToken,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
 func (s *Server) stripAuthentication(r *http.Request) *http.Request {
 	if r == nil {
 		return r
@@ -107,10 +152,11 @@ func (s *Server) stripAuthentication(r *http.Request) *http.Request {
 	clone.Header = r.Header.Clone()
 	clone.Header.Del(TokenHeader)
 	clone.Header.Del(bootstrapHeader)
+	clone.Header.Del(cookieCheckHeader)
 	clone.Header.Del(TabHeader)
 	clone.Header.Del("Cookie")
 	for _, cookie := range r.Cookies() {
-		if cookie.Name != s.cookie {
+		if cookie.Name != s.cookie && cookie.Name != s.fallbackCookie {
 			clone.AddCookie(cookie)
 		}
 	}
