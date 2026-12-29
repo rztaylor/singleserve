@@ -10,7 +10,8 @@ mkdir -p "$GOCACHE" "$GOMODCACHE"
 
 scripts/check-docs.sh
 
-unformatted=$(find . -path './.cache' -prune -o -type f -name '*.go' -exec gofmt -l {} +)
+# Like the go command, skip hidden directories: caches and nested worktrees live there.
+unformatted=$(find . -path './.?*' -prune -o -type f -name '*.go' -exec gofmt -l {} +)
 if [ -n "$unformatted" ]; then
     echo "gofmt required for:" >&2
     echo "$unformatted" >&2
