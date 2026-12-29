@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-29
+
 ### Fixed
 
 - Made browser sessions work in Safari and other WebKit browsers, which drop `Secure` cookies over loopback HTTP and previously reported "Authentication required". They receive a host-only, `HttpOnly`, `SameSite=Strict` fallback cookie after the bootstrap page shows that the strict cookie was not stored. Other browsers keep only the strict `__Host-` cookie.
@@ -85,7 +87,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Runnable `examples/minimal` executable specification with a live lifecycle dashboard, one application API, browser launch, observable heartbeat/health timing, backend and tab-close detection windows, terminal stopped state, shutdown, and CI smoke coverage using only the public API.
 - Browser-client `onHeartbeat` observation callback with status, consecutive failure count, tab ID, and completion timestamp for lifecycle presentation without duplicating heartbeat scheduling.
 
-[Unreleased]: https://github.com/rztaylor/singleserve/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/rztaylor/singleserve/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/rztaylor/singleserve/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/rztaylor/singleserve/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/rztaylor/singleserve/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/rztaylor/singleserve/compare/v0.1.0...v0.2.0

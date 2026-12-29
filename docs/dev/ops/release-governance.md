@@ -41,7 +41,7 @@ scripts/check.sh
 Release-candidate validation:
 
 ```sh
-scripts/release-check.sh v0.2.2
+scripts/release-check.sh v0.2.3
 ```
 
 For v0.2.x, the manual hosted candidate workflow runs that command with the pinned networked security scan and mandatory Playwright Chromium harness. CI is preferred, but a recorded local run at the exact candidate commit is an accepted fallback. Candidate validation fails closed when its browser, vulnerability database, or other required evidence is unavailable.
